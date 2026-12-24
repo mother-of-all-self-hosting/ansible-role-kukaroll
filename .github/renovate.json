@@ -2,5 +2,12 @@
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "extends": [
     "github>mother-of-all-self-hosting/renovate-config#v1.1.0"
+  ],
+  "packageRules": [
+    {
+      "matchDatasources": ["docker"],
+      "matchPackageNames": ["ghcr.io/devture/kukaroll"],
+      "allowedVersions": "/^v[0-9]{4}\\.[0-9]{2}\\.[0-9]{2}\\.[0-9]+$/"
+    }
   ]
 }
