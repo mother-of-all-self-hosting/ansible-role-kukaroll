@@ -48,18 +48,18 @@
     owner: "{{ item.owner }}"
     group: "{{ item.group }}"
   loop:
-    - {path: "{{ kukaroll_base_path }}", mode: '0750', owner: root, group: "{{ kukaroll_gid }}"}
-    - {path: "{{ kukaroll_bin_path }}", mode: '0750', owner: root, group: root}
-    - {path: "{{ kukaroll_config_path }}", mode: '0750', owner: root, group: "{{ kukaroll_gid }}"}
-    - {path: "{{ kukaroll_secrets_path }}", mode: '0750', owner: root, group: "{{ kukaroll_gid }}"}
+    - { path: "{{ kukaroll_base_path }}", mode: "0750", owner: root, group: "{{ kukaroll_gid }}" }
+    - { path: "{{ kukaroll_bin_path }}", mode: "0750", owner: root, group: root }
+    - { path: "{{ kukaroll_config_path }}", mode: "0750", owner: root, group: "{{ kukaroll_gid }}" }
+    - { path: "{{ kukaroll_secrets_path }}", mode: "0750", owner: root, group: "{{ kukaroll_gid }}" }
     # Only the receiver's user may create spool files; trigger creates them as that user.
-    - {path: "{{ kukaroll_spool_path }}", mode: '0700', owner: "{{ kukaroll_uid }}", group: "{{ kukaroll_gid }}"}
+    - { path: "{{ kukaroll_spool_path }}", mode: "0700", owner: "{{ kukaroll_uid }}", group: "{{ kukaroll_gid }}" }
 
 - name: Ensure kukaroll container labels are installed
   ansible.builtin.template:
     src: "{{ role_path }}/templates/labels.j2"
     dest: "{{ kukaroll_base_path }}/labels"
-    mode: '0400'
+    mode: "0400"
     owner: root
     group: root
   register: kukaroll_labels_result
@@ -70,7 +70,7 @@
   ansible.builtin.template:
     src: "{{ role_path }}/templates/bin/{{ item }}.j2"
     dest: "{{ kukaroll_bin_path }}/{{ item }}"
-    mode: '0750'
+    mode: "0750"
     owner: root
     group: root
   loop: [check-config, trigger]
@@ -79,7 +79,7 @@
   ansible.builtin.copy:
     content: "{{ item.value.webhook_secret }}\n"
     dest: "{{ kukaroll_secrets_path }}/{{ item.key }}"
-    mode: '0440'
+    mode: "0440"
     owner: root
     group: "{{ kukaroll_gid }}"
   loop: "{{ kukaroll_projects | dict2items }}"
@@ -111,8 +111,8 @@
     group: "{{ item.group }}"
     validate: "{{ kukaroll_bin_path }}/check-config {{ item.name }} %s"
   loop:
-    - {name: receiver, dest: "{{ kukaroll_config_path }}", mode: '0440', group: "{{ kukaroll_gid }}"}
-    - {name: executor, dest: "{{ kukaroll_config_path }}", mode: '0400', group: root}
+    - { name: receiver, dest: "{{ kukaroll_config_path }}", mode: "0440", group: "{{ kukaroll_gid }}" }
+    - { name: executor, dest: "{{ kukaroll_config_path }}", mode: "0400", group: root }
   loop_control:
     label: "{{ item.name }}"
   register: kukaroll_config_result
@@ -175,7 +175,7 @@
   ansible.builtin.template:
     src: "{{ role_path }}/templates/systemd/{{ item }}.j2"
     dest: "{{ devture_systemd_docker_base_systemd_path }}/{{ kukaroll_identifier }}-{{ item }}"
-    mode: '0644'
+    mode: "0644"
   loop: "{{ ['receiver.service', 'deploys.target', 'catch-up.service', 'execute@.service', 'execute@.path'] + (['catch-up.timer'] if kukaroll_catch_up_timer_enabled | bool else []) }}"
   register: kukaroll_units_result
 
