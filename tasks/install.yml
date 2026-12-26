@@ -55,59 +55,16 @@
     # Only the receiver's user may create spool files; trigger creates them as that user.
     - {path: "{{ kukaroll_spool_path }}", mode: '0700', owner: "{{ kukaroll_uid }}", group: "{{ kukaroll_gid }}"}
 
-- name: Ensure the kukaroll container image is pulled
-  when: not kukaroll_container_image_self_build | bool and not kukaroll_container_image.startswith('localhost/')
-  block:
-    - name: Ensure the kukaroll container image is pulled via community.docker.docker_image_pull
-      when: devture_systemd_docker_base_container_image_pull_method == 'ansible-module'
-      community.docker.docker_image_pull:
-        name: "{{ kukaroll_container_image }}"
-        pull: always
-      register: kukaroll_container_image_pull_result_ansible_module
-      retries: "{{ devture_playbook_help_container_retries_count }}"
-      delay: "{{ devture_playbook_help_container_retries_delay }}"
-      until: kukaroll_container_image_pull_result_ansible_module is not failed
-
-    - name: Ensure the kukaroll container image is pulled via ansible.builtin.command
-      when: devture_systemd_docker_base_container_image_pull_method == 'command'
-      ansible.builtin.command:
-        cmd: "{{ devture_systemd_docker_base_host_command_docker }} pull {{ kukaroll_container_image }}"
-      register: kukaroll_container_image_pull_result_command
-      retries: "{{ devture_playbook_help_container_retries_count }}"
-      delay: "{{ devture_playbook_help_container_retries_delay }}"
-      until: kukaroll_container_image_pull_result_command is not failed
-      changed_when: "'Downloaded newer image' in kukaroll_container_image_pull_result_command.stdout"
-
-- name: Ensure the kukaroll container image is built
-  when: kukaroll_container_image_self_build | bool
-  block:
-    # As root, into a root-owned directory: the image runs privileged.
-    - name: Ensure the kukaroll repository is present on self-build
-      ansible.builtin.git:
-        repo: "{{ kukaroll_container_image_self_build_repo }}"
-        version: "{{ kukaroll_container_image_self_build_repo_version }}"
-        dest: "{{ kukaroll_container_image_self_build_src_files_path }}"
-        force: true
-      register: kukaroll_git_pull_results
-
-    - name: Ensure the kukaroll container image is built
-      community.docker.docker_image_build:
-        name: "{{ kukaroll_container_image }}"
-        dockerfile: Dockerfile
-        path: "{{ kukaroll_container_image_self_build_src_files_path }}"
-        args:
-          KUKAROLL_VERSION: "{{ kukaroll_version | regex_replace('^v', '') }}"
-        pull: true
-        rebuild: "{{ 'always' if kukaroll_git_pull_results.changed | bool else 'never' }}"
-      register: kukaroll_container_image_build_result
-
-# An image under `localhost/` is not in any registry: someone built or loaded it on the host.
-- name: Check that the kukaroll container image is on the host
-  when: not kukaroll_container_image_self_build | bool and kukaroll_container_image.startswith('localhost/')
-  ansible.builtin.command:
-    cmd: "{{ devture_systemd_docker_base_host_command_docker }} image inspect --format '{{ '{{' }} .Id {{ '}}' }}' {{ kukaroll_container_image }}"
-  changed_when: false
-  check_mode: false
+- name: Ensure kukaroll container labels are installed
+  ansible.builtin.template:
+    src: "{{ role_path }}/templates/labels.j2"
+    dest: "{{ kukaroll_base_path }}/labels"
+    mode: '0400'
+    owner: root
+    group: root
+  register: kukaroll_labels_result
+  # They may hold the projects' authorization header values.
+  diff: false
 
 - name: Ensure kukaroll helper scripts are installed
   ansible.builtin.template:
@@ -160,18 +117,61 @@
     label: "{{ item.name }}"
   register: kukaroll_config_result
 
-- name: Ensure kukaroll container labels are installed
-  ansible.builtin.template:
-    src: "{{ role_path }}/templates/labels.j2"
-    dest: "{{ kukaroll_base_path }}/labels"
-    mode: '0400'
-    owner: root
-    group: root
-  register: kukaroll_labels_result
-  # They may hold the projects' authorization header values.
-  diff: false
+- name: Run if self-building of kukaroll container image is not enabled
+  when: not kukaroll_container_image_self_build | bool and not kukaroll_container_image.startswith('localhost/')
+  block:
+    - name: Ensure the kukaroll container image is pulled via community.docker.docker_image_pull
+      when: devture_systemd_docker_base_container_image_pull_method == 'ansible-module'
+      community.docker.docker_image_pull:
+        name: "{{ kukaroll_container_image }}"
+        pull: always
+      register: kukaroll_container_image_pull_result_ansible_module
+      retries: "{{ devture_playbook_help_container_retries_count }}"
+      delay: "{{ devture_playbook_help_container_retries_delay }}"
+      until: kukaroll_container_image_pull_result_ansible_module is not failed
 
-- name: Ensure kukaroll systemd units are installed
+    - name: Ensure the kukaroll container image is pulled via ansible.builtin.command
+      when: devture_systemd_docker_base_container_image_pull_method == 'command'
+      ansible.builtin.command:
+        cmd: "{{ devture_systemd_docker_base_host_command_docker }} pull {{ kukaroll_container_image }}"
+      register: kukaroll_container_image_pull_result_command
+      retries: "{{ devture_playbook_help_container_retries_count }}"
+      delay: "{{ devture_playbook_help_container_retries_delay }}"
+      until: kukaroll_container_image_pull_result_command is not failed
+      changed_when: "'Downloaded newer image' in kukaroll_container_image_pull_result_command.stdout"
+
+- name: Run if self-building of kukaroll container image is enabled
+  when: kukaroll_container_image_self_build | bool
+  block:
+    # As root, into a root-owned directory: the image runs privileged.
+    - name: Ensure the kukaroll repository is present on self-build
+      ansible.builtin.git:
+        repo: "{{ kukaroll_container_image_self_build_repo }}"
+        version: "{{ kukaroll_container_image_self_build_repo_version }}"
+        dest: "{{ kukaroll_container_image_self_build_src_files_path }}"
+        force: true
+      register: kukaroll_git_pull_results
+
+    - name: Ensure the kukaroll container image is built
+      community.docker.docker_image_build:
+        name: "{{ kukaroll_container_image }}"
+        dockerfile: Dockerfile
+        path: "{{ kukaroll_container_image_self_build_src_files_path }}"
+        args:
+          KUKAROLL_VERSION: "{{ kukaroll_version | regex_replace('^v', '') }}"
+        pull: true
+        rebuild: "{{ 'always' if kukaroll_git_pull_results.changed | bool else 'never' }}"
+      register: kukaroll_container_image_build_result
+
+# An image under `localhost/` is not in any registry: someone built or loaded it on the host.
+- name: Check that the kukaroll container image is on the host
+  when: not kukaroll_container_image_self_build | bool and kukaroll_container_image.startswith('localhost/')
+  ansible.builtin.command:
+    cmd: "{{ devture_systemd_docker_base_host_command_docker }} image inspect --format '{{ '{{' }} .Id {{ '}}' }}' {{ kukaroll_container_image }}"
+  changed_when: false
+  check_mode: false
+
+- name: Ensure kukaroll systemd services are present
   ansible.builtin.template:
     src: "{{ role_path }}/templates/systemd/{{ item }}.j2"
     dest: "{{ devture_systemd_docker_base_systemd_path }}/{{ kukaroll_identifier }}-{{ item }}"
@@ -209,21 +209,6 @@
     daemon_reload: true
   when: kukaroll_units_result is changed or kukaroll_catch_up_timer_removal_result is changed
 
-# The executor reads its configuration on every run, so only the receiver needs restarting (also for new labels).
-- name: Determine whether the kukaroll receiver needs a restart
-  ansible.builtin.set_fact:
-    kukaroll_restart_necessary: >-
-      {{
-        kukaroll_secrets_result is changed
-        or kukaroll_container_image_pull_result_ansible_module.changed | default(false)
-        or kukaroll_container_image_pull_result_command.changed | default(false)
-        or kukaroll_container_image_build_result.changed | default(false)
-        or kukaroll_secrets_removal_result is changed
-        or kukaroll_labels_result is changed
-        or kukaroll_config_result.results | selectattr('item.name', 'equalto', 'receiver') | selectattr('changed') | list | length > 0
-        or kukaroll_units_result.results | selectattr('item', 'equalto', 'receiver.service') | selectattr('changed') | list | length > 0
-      }}
-
 # `systemctl list-unit-files` shows only the template, not its enabled instances: those are the target's links.
 - name: Find enabled kukaroll path units
   ansible.builtin.find:
@@ -247,3 +232,18 @@
   loop: "{{ kukaroll_path_unit_names + [kukaroll_identifier + '-catch-up.service'] + ([kukaroll_identifier + '-catch-up.timer'] if kukaroll_catch_up_timer_enabled | bool else []) }}"
   # In check mode, the units above are not really installed.
   when: not ansible_check_mode
+
+# The executor reads its configuration on every run, so only the receiver needs restarting (also for new labels).
+- name: Determine whether the kukaroll receiver needs a restart
+  ansible.builtin.set_fact:
+    kukaroll_restart_necessary: >-
+      {{
+        kukaroll_labels_result is changed
+        or kukaroll_secrets_result is changed
+        or kukaroll_secrets_removal_result is changed
+        or kukaroll_config_result.results | selectattr('item.name', 'equalto', 'receiver') | selectattr('changed') | list | length > 0
+        or kukaroll_container_image_pull_result_ansible_module.changed | default(false)
+        or kukaroll_container_image_pull_result_command.changed | default(false)
+        or kukaroll_container_image_build_result.changed | default(false)
+        or kukaroll_units_result.results | selectattr('item', 'equalto', 'receiver.service') | selectattr('changed') | list | length > 0
+      }}
