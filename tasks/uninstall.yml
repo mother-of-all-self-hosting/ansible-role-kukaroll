@@ -1,22 +1,22 @@
-# SPDX-FileCopyrightText: 2026 Slavi Pantaleev
+# SPDX-FileCopyrightText: 2025 Suguru Hirahara
+# SPDX-FileCopyrightText: 2023-2026 Slavi Pantaleev
 #
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
 ---
-
-- name: Check existence of the kukaroll receiver unit
+- name: Check existence of the kukaroll receiver systemd service
   ansible.builtin.stat:
     path: "{{ devture_systemd_docker_base_systemd_path }}/{{ kukaroll_identifier }}-receiver.service"
   register: kukaroll_receiver_service_stat
 
-- name: Uninstall kukaroll systemd units
+- name: Uninstall kukaroll systemd services and files
   when: kukaroll_receiver_service_stat.stat.exists | bool
   block:
     # Stops the triggers and lets running deploys finish, before their files go.
     - name: Pause kukaroll deploys
       ansible.builtin.include_tasks: "{{ role_path }}/tasks/pause.yml"
 
-    - name: Ensure kukaroll units are stopped and disabled
+    - name: Ensure kukaroll systemd services are stopped
       ansible.builtin.systemd_service:
         name: "{{ item }}"
         state: stopped
@@ -25,7 +25,7 @@
         - "{{ kukaroll_identifier }}-receiver.service"
         - "{{ kukaroll_identifier }}-deploys.target"
 
-    - name: Ensure kukaroll units don't exist
+    - name: Ensure kukaroll systemd services do not exist
       ansible.builtin.file:
         path: "{{ devture_systemd_docker_base_systemd_path }}/{{ item }}"
         state: absent
@@ -43,9 +43,7 @@
       ansible.builtin.systemd_service:
         daemon_reload: true
 
-- name: Ensure kukaroll files don't exist
-  ansible.builtin.file:
-    path: "{{ item }}"
-    state: absent
-  loop:
-    - "{{ kukaroll_base_path }}"
+    - name: Ensure kukaroll path does not exist
+      ansible.builtin.file:
+        path: "{{ kukaroll_base_path }}"
+        state: absent
