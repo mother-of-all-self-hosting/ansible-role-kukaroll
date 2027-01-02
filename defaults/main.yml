@@ -21,7 +21,7 @@ kukaroll_spool_path: "{{ kukaroll_base_path }}/spool"
 kukaroll_bin_path: "{{ kukaroll_base_path }}/bin"
 
 # renovate: datasource=docker depName=ghcr.io/devture/kukaroll versioning=loose
-kukaroll_version: v2026.12.31.0
+kukaroll_version: v2027.01.02.0
 
 kukaroll_uid: ""
 kukaroll_gid: ""
